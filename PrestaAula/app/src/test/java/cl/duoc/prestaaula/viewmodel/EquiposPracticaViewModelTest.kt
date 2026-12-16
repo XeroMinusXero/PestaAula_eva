@@ -2,7 +2,8 @@ package cl.duoc.prestaaula.viewmodel
 
 import cl.duoc.prestaaula.data.remote.EquipoPracticaDto
 import cl.duoc.prestaaula.data.remote.EstadoRemoto
-import cl.duoc.prestaaula.repository.EquiposPracticaRepository
+import cl.duoc.prestaaula.errorHttp
+import cl.duoc.prestaaula.repository.EquipoRepository
 import cl.duoc.prestaaula.ui.screens.ubicacionVisible
 import com.squareup.moshi.JsonDataException
 import io.mockk.coEvery
@@ -17,31 +18,25 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import retrofit2.HttpException
-import retrofit2.Response
 import java.io.IOException
 
 /**
- * Catálogo de práctica del profesor (API EduForal, Ruta C del taller).
- * Se simula el repositorio con MockK y se verifica cada estado: Cargando, Datos, Vacio y Error.
+ * Catálogo: ms-equipos publica todo el inventario (incluidos los equipos que trae de la API
+ * del profesor) con el contrato de la API del profesor. Se simula EquipoRepository con MockK:
+ * Cargando, Datos, Vacio, Error y detalle por id.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class EquiposPracticaViewModelTest {
 
-    private val repo = mockk<EquiposPracticaRepository>()
+    private val repo = mockk<EquipoRepository>()
     private lateinit var vm: EquiposPracticaViewModel
 
-    private val notebook = EquipoPracticaDto(1, "Notebook de aula", disponible = true, ubicacion = null)
-    private val proyector = EquipoPracticaDto(2, "Proyector", disponible = false, ubicacion = "Sala B-201")
-
-    private fun errorHttp(codigo: Int) =
-        HttpException(Response.error<Any>(codigo, "{}".toResponseBody("application/json".toMediaType())))
+    private val notebook = EquipoPracticaDto(1, "Notebook Lenovo", true, null, "NTB-001", "Notebook", "DISPONIBLE")
+    private val proyector = EquipoPracticaDto(2, "Proyector Genérico", false, "Sala B-201", "PRY-003", "Proyector", "EN_MANTENCION")
 
     @BeforeEach fun setUp() {
         Dispatchers.setMain(StandardTestDispatcher())
@@ -56,32 +51,31 @@ class EquiposPracticaViewModelTest {
     }
 
     @Test fun cargarListaPasaPorCargandoYLuegoMuestraDatos() = runTest {
-        coEvery { repo.listar(null, null) } coAnswers {
+        coEvery { repo.catalogo(null, null) } coAnswers {
             delay(500) // simula la demora de la red
             listOf(notebook, proyector)
         }
 
         vm.cargarLista()
-        runCurrent() // la corrutina empezó, pero el servidor aún no responde
+        runCurrent()
         assertEquals(EstadoRemoto.Cargando, vm.lista.value)
 
         advanceUntilIdle()
-
         assertEquals(EstadoRemoto.Datos(listOf(notebook, proyector)), vm.lista.value)
     }
 
     @Test fun buscarEnviaElTextoYElFiltroDeDisponibles() = runTest {
-        coEvery { repo.listar("notebook", true) } returns listOf(notebook)
+        coEvery { repo.catalogo("notebook", true) } returns listOf(notebook)
 
         vm.buscar("  notebook ", soloDisponibles = true)
         advanceUntilIdle()
 
-        coVerify { repo.listar("notebook", true) }
+        coVerify { repo.catalogo("notebook", true) }
         assertEquals(EstadoRemoto.Datos(listOf(notebook)), vm.lista.value)
     }
 
     @Test fun busquedaSinCoincidenciasEsVacioNoError() = runTest {
-        coEvery { repo.listar(any(), any()) } returns emptyList()
+        coEvery { repo.catalogo(any(), any()) } returns emptyList()
 
         vm.buscar("zzz", soloDisponibles = false)
         advanceUntilIdle()
@@ -93,11 +87,11 @@ class EquiposPracticaViewModelTest {
         vm.buscar("x".repeat(81), soloDisponibles = false)
 
         assertEquals(EstadoRemoto.Error("Escribe hasta 80 caracteres."), vm.lista.value)
-        coVerify(exactly = 0) { repo.listar(any(), any()) }
+        coVerify(exactly = 0) { repo.catalogo(any(), any()) }
     }
 
     @Test fun filtroIncorrectoHttp400MuestraMensaje() = runTest {
-        coEvery { repo.listar(any(), any()) } throws errorHttp(400)
+        coEvery { repo.catalogo(any(), any()) } throws errorHttp(400)
 
         vm.cargarLista()
         advanceUntilIdle()
@@ -105,17 +99,29 @@ class EquiposPracticaViewModelTest {
         assertEquals(EstadoRemoto.Error("Revisa el filtro ingresado."), vm.lista.value)
     }
 
-    @Test fun sinConexionMuestraErrorDeRed() = runTest {
-        coEvery { repo.listar(any(), any()) } throws IOException("Unable to resolve host")
+    @Test fun servidorConProblemasMuestraSuMensaje() = runTest {
+        coEvery { repo.catalogo(any(), any()) } throws errorHttp(503, "El servicio de equipos no responde")
 
         vm.cargarLista()
         advanceUntilIdle()
 
-        assertEquals(EstadoRemoto.Error("No se pudo conectar. Revisa la conexión e intenta de nuevo."), vm.lista.value)
+        assertEquals(EstadoRemoto.Error("El servicio de equipos no responde"), vm.lista.value)
+    }
+
+    @Test fun sinConexionMuestraErrorDeRed() = runTest {
+        coEvery { repo.catalogo(any(), any()) } throws IOException("failed to connect")
+
+        vm.cargarLista()
+        advanceUntilIdle()
+
+        assertEquals(
+            EstadoRemoto.Error("No se pudo conectar con el servidor del colegio. Revisa la conexión e intenta de nuevo."),
+            vm.lista.value
+        )
     }
 
     @Test fun jsonConOtroFormatoMuestraError() = runTest {
-        coEvery { repo.listar(any(), any()) } throws JsonDataException("Required value 'nombre' missing")
+        coEvery { repo.catalogo(any(), any()) } throws JsonDataException("Required value 'nombre' missing")
 
         vm.cargarLista()
         advanceUntilIdle()
@@ -124,17 +130,17 @@ class EquiposPracticaViewModelTest {
     }
 
     @Test fun detalleConsultaPorIdAlServidor() = runTest {
-        coEvery { repo.obtener(2) } returns proyector
+        coEvery { repo.detalleCatalogo(2) } returns proyector
 
         vm.abrirDetalle(2)
         advanceUntilIdle()
 
-        coVerify { repo.obtener(2) }
+        coVerify { repo.detalleCatalogo(2) }
         assertEquals(EstadoRemoto.Datos(proyector), vm.detalle.value)
     }
 
     @Test fun idInexistenteHttp404MuestraNoEncontrado() = runTest {
-        coEvery { repo.obtener(99999) } throws errorHttp(404)
+        coEvery { repo.detalleCatalogo(99999) } throws errorHttp(404)
 
         vm.abrirDetalle(99999)
         advanceUntilIdle()

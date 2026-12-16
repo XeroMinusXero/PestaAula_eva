@@ -1,3 +1,5 @@
+> **Documento histórico** de una versión anterior. En la v3 Room pasó a ser copia local y los datos viven en los microservicios: ver `ARQUITECTURA.md`.
+
 # Cambios realizados en PrestaAula
 
 Se realizaron tres mejoras a partir de las capturas y solicitudes. **No se agregaron dependencias ni se modificó el sistema de almacenamiento Room, los DAOs o la navegación.**

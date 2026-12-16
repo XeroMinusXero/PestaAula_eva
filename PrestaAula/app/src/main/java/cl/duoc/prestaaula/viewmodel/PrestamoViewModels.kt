@@ -18,96 +18,6 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeParseException
 
-// ---------------- Crear reserva (docente) ----------------
-
-data class ReservaUi(
-    val equipo: Equipo? = null,
-    val fechaTexto: String = LocalDate.now().format(Formatos.FECHA),
-    val bloqueDesde: Int = 0,
-    val bloqueHasta: Int = 0,
-    val curso: String = "",
-    val errorFecha: String? = null,
-    val errorCurso: String? = null,
-    val error: String? = null,
-    val guardando: Boolean = false,
-    val guardado: Boolean = false
-)
-
-class ReservaViewModel(
-    private val equipos: EquipoRepository,
-    private val prestamos: PrestamoRepository
-) : ViewModel() {
-
-    private val _ui = MutableStateFlow(ReservaUi())
-    val ui: StateFlow<ReservaUi> = _ui.asStateFlow()
-
-    fun configurarFechaYBloques(fechaISO: String, desde: Int, hasta: Int) {
-        val fecha = runCatching { LocalDate.parse(fechaISO) }.getOrNull() ?: return
-        if (desde !in BloquesHorarios.todos.indices || hasta !in BloquesHorarios.todos.indices || desde > hasta) return
-        _ui.update {
-            it.copy(fechaTexto = fecha.format(Formatos.FECHA), bloqueDesde = desde, bloqueHasta = hasta)
-        }
-    }
-
-    fun cargar(equipoId: Long) {
-        viewModelScope.launch {
-            try {
-                val e = equipos.obtener(equipoId)
-                _ui.update { it.copy(equipo = e) }
-            } catch (ex: Exception) {
-                _ui.update { it.copy(error = ex.mensajeAmigable()) }
-            }
-        }
-    }
-
-    fun onFecha(v: String) = _ui.update { it.copy(fechaTexto = v, errorFecha = null, error = null) }
-    fun onCurso(v: String) = _ui.update { it.copy(curso = v, errorCurso = null, error = null) }
-
-    fun elegirDesde(i: Int) =
-        _ui.update { it.copy(bloqueDesde = i, bloqueHasta = maxOf(it.bloqueHasta, i)) }
-
-    fun elegirHasta(i: Int) =
-        _ui.update { it.copy(bloqueHasta = i, bloqueDesde = minOf(it.bloqueDesde, i)) }
-
-    fun guardar(docenteId: Long) {
-        val s = _ui.value
-        val equipo = s.equipo ?: return
-
-        val fecha = try {
-            LocalDate.parse(s.fechaTexto.trim(), Formatos.FECHA)
-        } catch (e: DateTimeParseException) {
-            null
-        }
-        val errFecha = when {
-            fecha == null -> "Usa el formato dd/mm/aaaa"
-            fecha.isBefore(LocalDate.now()) -> "La fecha no puede ser pasada"
-            else -> null
-        }
-        val errCurso = if (s.curso.isBlank()) "Ingresa el curso (ej: 5°A)" else null
-        if (errFecha != null || errCurso != null || fecha == null) {
-            _ui.update { it.copy(errorFecha = errFecha, errorCurso = errCurso) }
-            return
-        }
-
-        val inicio = LocalDateTime.of(fecha, BloquesHorarios.todos[s.bloqueDesde].inicio)
-        val fin = LocalDateTime.of(fecha, BloquesHorarios.todos[s.bloqueHasta].fin)
-        if (!inicio.isAfter(LocalDateTime.now())) {
-            _ui.update { it.copy(error = "El horario de inicio debe ser futuro") }
-            return
-        }
-
-        viewModelScope.launch {
-            _ui.update { it.copy(guardando = true, error = null) }
-            try {
-                prestamos.crearReserva(equipo.id, docenteId, s.curso.trim(), inicio, fin)
-                _ui.update { it.copy(guardando = false, guardado = true) }
-            } catch (e: Exception) {
-                _ui.update { it.copy(guardando = false, error = e.mensajeAmigable()) }
-            }
-        }
-    }
-}
-
 // ---------------- Listas de préstamos ----------------
 
 data class ListaPrestamosUi(
@@ -254,7 +164,10 @@ data class HistorialUi(
     val equipo: Equipo? = null,
     val items: List<PrestamoDetalle> = emptyList(),
     val cargando: Boolean = false,
-    val error: String? = null
+    val error: String? = null,
+    /** Foto de devolución abierta (bytes JPEG); null = ninguna. */
+    val foto: ByteArray? = null,
+    val cargandoFoto: Boolean = false
 )
 
 class HistorialViewModel(
@@ -277,4 +190,22 @@ class HistorialViewModel(
             }
         }
     }
+
+    /** Descarga la foto de la devolución desde ms-prestamos. */
+    fun verFoto(prestamoId: Long) {
+        viewModelScope.launch {
+            _ui.update { it.copy(cargandoFoto = true, error = null) }
+            try {
+                val bytes = prestamos.foto(prestamoId)
+                _ui.update {
+                    it.copy(cargandoFoto = false, foto = bytes,
+                        error = if (bytes == null) "No se pudo abrir la foto" else null)
+                }
+            } catch (e: Exception) {
+                _ui.update { it.copy(cargandoFoto = false, error = e.mensajeAmigable()) }
+            }
+        }
+    }
+
+    fun cerrarFoto() = _ui.update { it.copy(foto = null) }
 }

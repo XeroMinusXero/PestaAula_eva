@@ -7,46 +7,53 @@ PrestaAula es una aplicación Android desarrollada en **Kotlin**, con **Jetpack 
 
 ## ¿Qué permite hacer?
 
-- **Docentes:** iniciar sesión, registrar los bloques en los que tienen clases, consultar la disponibilidad de recursos, realizar reservas y confirmar retiros y devoluciones.
-- **Encargado del CRA:** administrar equipos, registrar entregas y devoluciones, revisar el historial y dejar observaciones sobre el estado de los recursos.
+- **Docentes:** iniciar sesión, registrar los bloques en los que tienen clases, pedir equipos con búsqueda en cascada y calendario, revisar feriados y confirmar retiros y devoluciones.
+- **Encargado del CRA:** administrar el inventario (con íconos y ubicación), incorporar equipos desde el catálogo institucional del profesor, registrar entregas y devoluciones, revisar el historial y dejar observaciones.
 - **UTP y Administración:** consultar los reportes disponibles para sus perfiles.
 
 La aplicación comprueba que las reservas se hagan en bloques válidos y evita que dos docentes reserven el mismo equipo en horarios que se superponen. Si un recurso se devuelve con problemas, puede quedar marcado **en mantención**.
 
-## Cambios de la última versión
+## Ajustes v3.1
 
-Se realizaron algunas mejoras en las pantallas para facilitar su uso:
+- **Paleta sobria beige / café oscuro**, con letras negras en tema claro y blancas en tema oscuro (los colores de estado pasaron a tonos tierra).
+- **Inicio:** tarjetas del mismo alto en cada fila; tocar el saludo abre **Mi perfil**.
+- **Mi perfil:** datos de quien tiene la sesión abierta; el docente ve su horario, sus reservas activas y su próxima reserva.
+- **La API del profesor como base del catálogo:** `ms-equipos` copia sus equipos al inventario y publica todo el inventario con el mismo contrato de la API del profesor. En la app hay una sola lista, sin distinguir orígenes.
+- **Volver seguro:** tocar la flecha de volver muchas veces seguidas ya no deja la pantalla en blanco.
+- **Pedir equipo:** buscador con **menú desplegable** (usa el buscador del catálogo) y **curso desde una lista** de 1°A a 8°C (validado también en `ms-prestamos`).
+- **Nuevo equipo (CRA):** el código muestra en un menú los ya registrados, sugiere el siguiente libre y marca en rojo un código repetido.
+- **Disponibilidad (CRA, UTP y Finanzas):** barra de búsqueda por código, marca o sala.
 
-- **Inicio de sesión:** se ajustó el texto de los campos de correo y clave a negro, para que sea legible sobre el fondo claro.
-- **Disponibilidad:** ahora se puede tocar la fecha y elegir directamente un día desde un calendario de Material 3. Los botones **Anterior** y **Siguiente** siguen disponibles.
-- **Estado de los equipos:** cuando un recurso está ocupado, se diferencia entre **«Reservado por [docente]»** y **«Prestado por [docente]»**, según el estado del préstamo.
-- **Mi horario:** los días se eligen desde una fila horizontal y los bloques aparecen en dos columnas. Se pueden marcar o desmarcar con un toque y guardar el horario de cada día por separado. Los bloques ya guardados vuelven a aparecer seleccionados.
-- **Bloques horarios:** se corrigió la numeración del último bloque y su validación de guardado.
+## Cambios de la última versión (v3: microservicios + Room como copia local)
 
-Estos cambios se hicieron utilizando los componentes y las bibliotecas que ya tenía el proyecto, sin agregar dependencias nuevas.
+- **3 microservicios Spring Boot con MySQL (XAMPP):** `ms-usuarios` (login y horario docente), `ms-equipos` (inventario y API del profesor) y `ms-prestamos` (reservas, entregas y devoluciones). Todos los teléfonos ven los mismos datos.
+- **Room como copia local (como Facebook):** la app abre al instante con lo último descargado, se puede **leer sin conexión** (aparece una franja "Sin conexión…") y **vuelve a la pantalla donde estaba** aunque Android la cierre. Para guardar cambios se necesita conexión con el servidor.
+- **API del profesor (EduForal)** consumida por `ms-equipos`. El encargado CRA incorpora sus equipos al inventario real (MySQL).
+- **Feriados:** `ms-prestamos` rechaza las reservas en feriado. La app mantiene la pantalla Feriados y el aviso al elegir la fecha.
+- **Inventario completo desde la app:** agregar, **editar**, **eliminar**, enviar a mantención y habilitar.
+- **Foto de la devolución** guardada en el servidor y visible desde el historial en cualquier teléfono.
+- Se mantiene el rediseño anterior: íconos por tipo de equipo, tema claro/oscuro, "Pedir equipo" en cascada y calendario en todas las fechas.
 
 ## Tecnologías utilizadas
 
 | Herramienta | Uso en el proyecto |
 | --- | --- |
-| Kotlin | Lenguaje de programación |
-| Jetpack Compose y Material 3 | Pantallas, formularios y diseño visual |
-| Navigation Compose | Navegación entre pantallas según el rol |
-| ViewModel y StateFlow | Manejo del estado de la interfaz |
-| Room (SQLite) | Almacenamiento local de usuarios, equipos, préstamos y horarios |
-| Cámara de Android | Fotografía del equipo al momento de devolverlo |
+| Kotlin, Jetpack Compose y Material 3 | Lenguaje, pantallas y diseño |
+| Navigation Compose | Navegación según el rol, con restauración de la última pantalla |
+| ViewModel y StateFlow | Estado de la interfaz (MVVM) |
+| Retrofit + Moshi | Conexión con los 3 microservicios y con la API de feriados |
+| Room (SQLite) | Copia local de lo descargado, sesión abierta y última pantalla |
+| Spring Boot 3.5.6 + JPA + MySQL | Microservicios propios (carpeta `../microservicios`) |
+| Cámara de Android | Foto del equipo al devolverlo |
 
-El código está separado en pantallas, ViewModels, repositorios y clases de datos. Los repositorios utilizan los DAO de Room para consultar y modificar la información. Las operaciones de préstamo y devolución incluyen transacciones para mantener consistentes los registros.
+Detalle de la arquitectura en `ARQUITECTURA.md`.
 
 ## Cómo abrir el proyecto
 
-1. Descomprimir el ZIP.
-2. Abrir **la carpeta interna `PrestaAula`** desde **File > Open** en Android Studio. Es la que contiene `app`, `gradle` y `settings.gradle.kts`.
-3. Sincronizar el proyecto con Gradle. El proyecto utiliza **SDK 37** y **Java/JDK 17**.
-4. Conectar un teléfono Android con depuración USB activada o seleccionar un emulador configurado.
-5. Seleccionar la configuración **`app`** y presionar **Run**.
-
-Si ya hay una versión instalada y quieres conservar sus datos, no la desinstales. La base mantiene el nombre `prestaaula.db` y contempla migraciones hasta la versión 5. Aun así, es recomendable respaldar los datos antes de cambiar de versión.
+1. Levantar MySQL y los 3 microservicios (ver `../INSTRUCCIONES_EJECUCION.md`, sección 2).
+2. Abrir **la carpeta `PrestaAula`** en Android Studio (**File > Open**) y sincronizar Gradle (SDK 37, JDK 17).
+3. Conectar el celular por USB y ejecutar los `adb reverse` de las instrucciones, o usar el emulador cambiando `ApiConfig.HOST` a `10.0.2.2`.
+4. Seleccionar la configuración **`app`** y presionar **Run**.
 
 ## Usuarios de prueba
 
@@ -60,33 +67,31 @@ Todas las cuentas utilizan la clave **`1234`**.
 | UTP | `utp@colegiomp.cl` |
 | Administración | `finanzas@colegiomp.cl` |
 
-Son usuarios de demostración. Las contraseñas se almacenan utilizando PBKDF2 con sal aleatoria.
+Son usuarios de demostración creados por `ms-usuarios`. Las claves se guardan en MySQL como hash PBKDF2 con sal aleatoria y nunca viajan de vuelta a la app. Carlos trae horario completo de lunes a viernes; Ana parte sin horario.
 
 ## Cómo probar el funcionamiento
 
-1. Ingresar como docente y configurar los bloques de **Mi horario**.
-2. Elegir una fecha desde el calendario de **Disponibilidad** y reservar un equipo para un horario válido.
-3. Comprobar que el equipo aparezca como **«Reservado por…»** con el nombre correspondiente.
+1. Ingresar como docente (Carlos ya tiene horario; con Ana, primero configurar **Mi horario**).
+2. Abrir **Pedir equipo**, elegir el tipo, buscar y tocar un equipo disponible, elegir la fecha en el calendario y los bloques, escribir el curso y confirmar.
+3. Comprobar en **Mis reservas** que la reserva aparece activa. Como CRA, en **Disponibilidad**, el equipo aparece **«Reservado por…»**.
 4. Cerrar sesión e ingresar como otro docente para intentar reservar el mismo recurso en el mismo horario. La aplicación debe impedir el choque.
 5. Ingresar como encargado del CRA y registrar el retiro durante el horario de la reserva. El estado debe pasar a **«Prestado por…»**.
 6. Completar la devolución, agregar observaciones y, cuando corresponda, utilizar la cámara para registrar una fotografía del equipo.
 7. Revisar el historial y los reportes desde los perfiles autorizados.
 
-La aplicación ya se ha ejecutado en un teléfono Android. Los tests automatizados incluidos en el proyecto (reglas de reserva y prueba instrumentada de flujo) deben ejecutarse por separado desde Android Studio si se quiere validar esos casos.
+Las pruebas automatizadas se ejecutan desde Android Studio; ver `PRUEBAS_UNITARIAS.md`.
 
-## Microservicios, API externa y pruebas (Evaluación Parcial 5)
+## APIs, microservicios y pruebas
 
-- **Microservicios propios (Spring Boot + MySQL):** `ms-equipos` (puerto 8081, inventario) y `ms-reservas` (puerto 8082, reservas con validación de choques en el servidor). Están en la carpeta `microservicios/`, junto a esta carpeta.
-- **Retrofit:** la app consume ambos microservicios desde las pantallas **Inventario en servidor** (CRA) y **Reservas en servidor** (docente).
-- **API externa:** feriados de Chile desde Nager.Date. La app no permite reservar en feriados y tiene la pantalla **Feriados**.
-- **API del profesor:** catálogo de práctica EduForal (Ruta C del taller), con lista, detalle por id y búsqueda, en la pantalla **Catálogo remoto de práctica**.
-- **Pruebas:** 118 en la app y 23 en los microservicios. Ver `PRUEBAS_UNITARIAS.md`.
-- **Cómo ejecutar todo:** ver `INSTRUCCIONES_EJECUCION.md` en la carpeta superior.
+- **ms-usuarios / ms-equipos / ms-prestamos:** endpoints propios con reglas de negocio y MySQL.
+- **API del profesor (EduForal):** la consume `ms-equipos` (`/api/catalogo`); la app ve el catálogo y el CRA incorpora equipos.
+- **API de feriados (Nager.Date):** regla en `ms-prestamos` y pantalla **Feriados** en la app.
+- **Pruebas:** app (unitarias locales + instrumentadas) y microservicios (JUnit 5 + Mockito). Ver `PRUEBAS_UNITARIAS.md`.
+- **Cómo ejecutar todo:** `../INSTRUCCIONES_EJECUCION.md`.
 
 ## Limitaciones actuales
 
-El flujo completo de préstamo y devolución sigue en la base local (Room). El inventario y las reservas **en servidor** sí se comparten entre teléfonos a través de los microservicios. Llevar también entregas y devoluciones al servidor queda como mejora para la Evaluación Final Transversal.
-
-Los horarios incluidos son de ejemplo y tendrían que ajustarse a los bloques oficiales del colegio. Tampoco se incluyen compras ni incorporación administrativa de equipos nuevos fuera de la gestión del inventario existente.
-
-Para más detalles técnicos sobre la base de datos y su migración, consultar `DOCUMENTACION_ROOM_Y_SINCRONIZACION.md`.
+- Sin conexión la app **solo permite leer** lo último descargado; no guarda cambios pendientes para enviarlos después (se eligió así para evitar conflictos entre teléfonos).
+- Las fotos de devolución no se copian al teléfono: verlas requiere conexión.
+- El catálogo del profesor requiere que el PC tenga internet.
+- Los bloques horarios son de ejemplo y tendrían que ajustarse a los oficiales del colegio.

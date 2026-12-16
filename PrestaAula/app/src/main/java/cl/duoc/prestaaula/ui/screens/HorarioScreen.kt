@@ -24,7 +24,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import cl.duoc.prestaaula.model.BloquesHorarios
 import cl.duoc.prestaaula.model.Formatos
+import cl.duoc.prestaaula.ui.components.AzulInfo
+import cl.duoc.prestaaula.ui.components.Aviso
 import cl.duoc.prestaaula.ui.components.MensajeError
+import cl.duoc.prestaaula.ui.components.MensajeExito
 import cl.duoc.prestaaula.ui.components.PantallaBase
 import cl.duoc.prestaaula.viewmodel.HorarioViewModel
 
@@ -40,9 +43,10 @@ fun HorarioScreen(vm: HorarioViewModel, docenteId: Long, onVolver: () -> Unit) {
             Modifier.padding(padding).padding(16.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                "Elige un día, toca los bloques en los que tienes clases y guarda ese horario.",
-                style = MaterialTheme.typography.bodyMedium
+            Aviso(
+                "Elige un día, toca los bloques en los que tienes clases y guarda. " +
+                    "Solo podrás pedir equipos en esos bloques.",
+                AzulInfo
             )
             // Los días se muestran en una fila para evitar ocupar toda la pantalla.
             Row(
@@ -96,7 +100,7 @@ fun HorarioScreen(vm: HorarioViewModel, docenteId: Long, onVolver: () -> Unit) {
                 }
             }
             MensajeError(ui.error)
-            ui.mensaje?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+            MensajeExito(ui.mensaje)
             Button(onClick = { vm.guardar(docenteId) }, enabled = !ui.guardando && !ui.cargando,
                 modifier = Modifier.fillMaxWidth()) { Text("Guardar horario de ${DIAS[ui.dia - 1]}") }
         }

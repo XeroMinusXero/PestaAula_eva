@@ -16,7 +16,6 @@ import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import cl.duoc.prestaaula.data.room.PrestaAulaDatabase
-import cl.duoc.prestaaula.data.room.UsuarioEntity
 import cl.duoc.prestaaula.model.Rol
 import cl.duoc.prestaaula.model.Usuario
 import cl.duoc.prestaaula.repository.HorarioRepository
@@ -69,13 +68,9 @@ class FormulariosComposeTest {
 
     @Test
     fun tocarBloqueHorarioLoSelecciona() {
-        val repositorio = HorarioRepository(db)
-        val docenteId = runBlocking {
-            val id = db.usuarios().insertar(UsuarioEntity(nombre = "Docente", correo = "docente@example.com",
-                clave = "sin-login", rol = "DOCENTE"))
-            repositorio.guardarDia(id, dia = 1, bloques = setOf(1))
-            id
-        }
+        val repositorio = HorarioRepository(UsuariosApiFalsa(), db.horarios())
+        val docenteId = 2L
+        runBlocking { repositorio.guardarDia(docenteId, dia = 1, bloques = setOf(1)) }
         val vm = HorarioViewModel(repositorio)
         compose.setContent { MaterialTheme { HorarioScreen(vm, docenteId, onVolver = {}) } }
         compose.waitUntil(timeoutMillis = 5_000) { vm.ui.value.seleccion == setOf(1) }
@@ -98,7 +93,7 @@ class FormulariosComposeTest {
     }
 
     private fun mostrarLogin() {
-        val vm = AuthViewModel(UsuarioRepository(db))
+        val vm = AuthViewModel(UsuarioRepository(UsuariosApiFalsa(), db.usuarios(), db.sesion()))
         compose.setContent { MaterialTheme { LoginScreen(vm, onLoginExitoso = {}) } }
     }
 }

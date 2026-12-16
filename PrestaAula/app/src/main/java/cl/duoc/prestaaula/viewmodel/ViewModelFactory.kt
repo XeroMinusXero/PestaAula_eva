@@ -20,8 +20,8 @@ class AppViewModelFactory(private val c: AppContainer) : ViewModelProvider.Facto
                 DisponibilidadViewModel(c.equipos, c.prestamos)
             modelClass.isAssignableFrom(InventarioViewModel::class.java) -> InventarioViewModel(c.equipos)
             modelClass.isAssignableFrom(EquipoFormViewModel::class.java) -> EquipoFormViewModel(c.equipos)
-            modelClass.isAssignableFrom(ReservaViewModel::class.java) ->
-                ReservaViewModel(c.equipos, c.prestamos)
+            modelClass.isAssignableFrom(PedirEquipoViewModel::class.java) ->
+                PedirEquipoViewModel(c.equipos, c.prestamos, c.feriados)
             modelClass.isAssignableFrom(MisReservasViewModel::class.java) -> MisReservasViewModel(c.prestamos)
             modelClass.isAssignableFrom(GestionPrestamosViewModel::class.java) ->
                 GestionPrestamosViewModel(c.prestamos)
@@ -29,13 +29,10 @@ class AppViewModelFactory(private val c: AppContainer) : ViewModelProvider.Facto
             modelClass.isAssignableFrom(HistorialViewModel::class.java) ->
                 HistorialViewModel(c.equipos, c.prestamos)
             modelClass.isAssignableFrom(ReportesViewModel::class.java) -> ReportesViewModel(c.prestamos)
-            modelClass.isAssignableFrom(EquiposRemotosViewModel::class.java) ->
-                EquiposRemotosViewModel(c.equiposRemotos, c.equipos)
-            modelClass.isAssignableFrom(ReservasRemotasViewModel::class.java) ->
-                ReservasRemotasViewModel(c.reservasRemotas, c.equiposRemotos, c.feriados)
             modelClass.isAssignableFrom(FeriadosViewModel::class.java) -> FeriadosViewModel(c.feriados)
+            modelClass.isAssignableFrom(PerfilViewModel::class.java) -> PerfilViewModel(c.horarios, c.prestamos)
             modelClass.isAssignableFrom(EquiposPracticaViewModel::class.java) ->
-                EquiposPracticaViewModel(c.equiposPractica)
+                EquiposPracticaViewModel(c.equipos)
             else -> throw IllegalArgumentException("ViewModel desconocido: ${modelClass.name}")
         }
         return vm as T

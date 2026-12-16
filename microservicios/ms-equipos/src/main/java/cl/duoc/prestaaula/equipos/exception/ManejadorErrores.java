@@ -24,6 +24,12 @@ public class ManejadorErrores {
         return new ErrorResponse(e.getMessage());
     }
 
+    @ExceptionHandler(ServicioNoDisponibleException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    public ErrorResponse servicioNoDisponible(ServicioNoDisponibleException e) {
+        return new ErrorResponse(e.getMessage());
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ErrorResponse datosInvalidos(MethodArgumentNotValidException e) {

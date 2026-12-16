@@ -2,6 +2,7 @@ package cl.duoc.prestaaula.equipos.controller;
 
 import cl.duoc.prestaaula.equipos.dto.CambioEstadoRequest;
 import cl.duoc.prestaaula.equipos.dto.EquipoRequest;
+import cl.duoc.prestaaula.equipos.dto.RecepcionRequest;
 import cl.duoc.prestaaula.equipos.model.Equipo;
 import cl.duoc.prestaaula.equipos.service.EquipoService;
 import jakarta.validation.Valid;
@@ -21,12 +22,14 @@ import java.util.List;
 
 /**
  * Endpoints REST del inventario.
- * GET    /api/equipos              -> listar
- * GET    /api/equipos/{id}         -> obtener uno (lo usa también ms-reservas)
- * POST   /api/equipos              -> crear
- * PUT    /api/equipos/{id}         -> editar código, tipo y marca
- * PATCH  /api/equipos/{id}/estado  -> DISPONIBLE / EN_MANTENCION
- * DELETE /api/equipos/{id}         -> eliminar
+ * GET    /api/equipos                -> listar
+ * GET    /api/equipos/{id}           -> obtener uno
+ * POST   /api/equipos                -> crear
+ * PUT    /api/equipos/{id}           -> editar código, tipo, marca y ubicación
+ * PATCH  /api/equipos/{id}/estado    -> DISPONIBLE / EN_MANTENCION (cambio manual del CRA)
+ * POST   /api/equipos/{id}/entregar  -> PRESTADO (lo llama ms-prestamos)
+ * POST   /api/equipos/{id}/recibir   -> DISPONIBLE o EN_MANTENCION (lo llama ms-prestamos)
+ * DELETE /api/equipos/{id}           -> eliminar
  */
 @RestController
 @RequestMapping("/api/equipos")
@@ -62,6 +65,16 @@ public class EquipoController {
     @PatchMapping("/{id}/estado")
     public Equipo cambiarEstado(@PathVariable Long id, @Valid @RequestBody CambioEstadoRequest datos) {
         return service.cambiarEstado(id, datos.estado());
+    }
+
+    @PostMapping("/{id}/entregar")
+    public Equipo entregar(@PathVariable Long id) {
+        return service.entregar(id);
+    }
+
+    @PostMapping("/{id}/recibir")
+    public Equipo recibir(@PathVariable Long id, @RequestBody RecepcionRequest datos) {
+        return service.recibir(id, datos.conProblemas());
     }
 
     @DeleteMapping("/{id}")

@@ -5,15 +5,19 @@ import androidx.lifecycle.viewModelScope
 import cl.duoc.prestaaula.data.remote.EquipoPracticaDto
 import cl.duoc.prestaaula.data.remote.EstadoRemoto
 import cl.duoc.prestaaula.data.remote.resolverConsulta
-import cl.duoc.prestaaula.repository.EquiposPracticaRepository
+import cl.duoc.prestaaula.repository.EquipoRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-/** Lista, búsqueda y detalle del catálogo de práctica (API EduForal del profesor). */
-class EquiposPracticaViewModel(private val repositorio: EquiposPracticaRepository) : ViewModel() {
+/**
+ * Catálogo del colegio con la búsqueda de la API del profesor (texto + "solo disponibles")
+ * y detalle por id. ms-equipos ya trae los equipos de la API del profesor al inventario,
+ * así que aquí hay una sola lista.
+ */
+class EquiposPracticaViewModel(private val repositorio: EquipoRepository) : ViewModel() {
 
     private var cargaLista: Job? = null
     private var cargaDetalle: Job? = null
@@ -37,17 +41,17 @@ class EquiposPracticaViewModel(private val repositorio: EquiposPracticaRepositor
         cargaLista = viewModelScope.launch {
             _lista.value = EstadoRemoto.Cargando
             _lista.value = resolverConsulta {
-                repositorio.listar(consulta.ifBlank { null }, if (soloDisponibles) true else null)
+                repositorio.catalogo(consulta.ifBlank { null }, if (soloDisponibles) true else null)
             }
         }
     }
 
     /** El detalle consulta al servidor con el id de la tarjeta (no busca en la lista ya cargada). */
-    fun abrirDetalle(id: Int) {
+    fun abrirDetalle(id: Long) {
         cargaDetalle?.cancel()
         cargaDetalle = viewModelScope.launch {
             _detalle.value = EstadoRemoto.Cargando
-            _detalle.value = resolverConsulta { repositorio.obtener(id) }
+            _detalle.value = resolverConsulta { repositorio.detalleCatalogo(id) }
         }
     }
 }

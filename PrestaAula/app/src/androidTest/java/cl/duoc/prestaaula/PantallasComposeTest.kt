@@ -21,16 +21,15 @@ import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import cl.duoc.prestaaula.data.room.PrestaAulaDatabase
-import cl.duoc.prestaaula.data.room.UsuarioEntity
 import cl.duoc.prestaaula.repository.EquipoRepository
 import cl.duoc.prestaaula.repository.UsuarioRepository
 import cl.duoc.prestaaula.ui.components.SelectorBloques
 import cl.duoc.prestaaula.ui.screens.EquipoFormScreen
 import cl.duoc.prestaaula.ui.screens.LoginScreen
-import cl.duoc.prestaaula.util.ClaveSegura
+import cl.duoc.prestaaula.repository.Conectividad
+import cl.duoc.prestaaula.ui.components.PantallaBase
 import cl.duoc.prestaaula.viewmodel.AuthViewModel
 import cl.duoc.prestaaula.viewmodel.EquipoFormViewModel
-import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -39,8 +38,8 @@ import org.junit.runner.RunWith
 
 /**
  * Pruebas de interfaz que complementan FormulariosComposeTest:
- * más errores del login, un login real contra Room, el selector de bloques
- * de la reserva y los errores del formulario de equipos.
+ * más errores del login, un login contra ms-usuarios (falso, en memoria), el selector
+ * de bloques, los errores del formulario de equipos y el aviso "sin conexión".
  */
 @RunWith(AndroidJUnit4::class)
 class PantallasComposeTest {
@@ -55,6 +54,7 @@ class PantallasComposeTest {
 
     @After fun cerrarBase() {
         db.close()
+        Conectividad.marcarEnLinea()
     }
 
     private fun campo(etiqueta: String) = compose.onNode(hasText(etiqueta) and hasSetTextAction())
@@ -64,11 +64,7 @@ class PantallasComposeTest {
     private var loginExitoso = false
 
     private fun mostrarLogin() {
-        runBlocking {
-            db.usuarios().insertar(UsuarioEntity(nombre = "Carlos Rojas", correo = "carlos@colegiomp.cl",
-                clave = ClaveSegura.generar("1234"), rol = "DOCENTE"))
-        }
-        val vm = AuthViewModel(UsuarioRepository(db))
+        val vm = AuthViewModel(UsuarioRepository(UsuariosApiFalsa(), db.usuarios(), db.sesion()))
         compose.setContent { MaterialTheme { LoginScreen(vm) { loginExitoso = true } } }
     }
 
@@ -95,7 +91,7 @@ class PantallasComposeTest {
         campo("Clave").performTextInput("1234")
         compose.onNodeWithText("Ingresar").performScrollTo().performClick()
 
-        // Espera a que Room responda, sin Thread.sleep: falla si pasan más de 5 segundos.
+        // Espera la respuesta del servicio, sin Thread.sleep: falla si pasan más de 5 segundos.
         compose.waitUntil(timeoutMillis = 5_000) { loginExitoso }
     }
 
@@ -123,12 +119,23 @@ class PantallasComposeTest {
     // ---------------- Formulario de equipos ----------------
 
     @Test fun guardarEquipoSinDatosMuestraErrores() {
-        val vm = EquipoFormViewModel(EquipoRepository(db))
+        val vm = EquipoFormViewModel(EquipoRepository(EquiposApiFalsa(), PrestamosApiFalsa(), db.equipos()))
         compose.setContent { MaterialTheme { EquipoFormScreen(vm, onVolver = {}) } }
 
         compose.onNodeWithText("Guardar equipo").performScrollTo().performClick()
 
         compose.onNodeWithText("Ingresa el código interno").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Ingresa la marca").performScrollTo().assertIsDisplayed()
+    }
+
+    // ---------------- Aviso sin conexión ----------------
+
+    @Test fun sinConexionSeMuestraElAvisoEnLaPantalla() {
+        compose.setContent { MaterialTheme { PantallaBase("Inventario") { Text("contenido") } } }
+        compose.onNodeWithText("Sin conexión", substring = true).assertDoesNotExist()
+
+        compose.runOnIdle { Conectividad.marcarSinConexion() }
+
+        compose.onNodeWithText("Sin conexión", substring = true).assertIsDisplayed()
     }
 }

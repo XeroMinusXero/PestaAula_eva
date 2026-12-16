@@ -31,14 +31,23 @@ public class Equipo {
     @Column(nullable = false, length = 20)
     private EstadoEquipo estado = EstadoEquipo.DISPONIBLE;
 
+    /** Sala o lugar donde se guarda (opcional). */
+    @Column(length = 80)
+    private String ubicacion;
+
+    /** Id del equipo en el catálogo del profesor (EduForal), si se incorporó desde ahí. */
+    @Column(name = "remoto_id", unique = true)
+    private Integer remotoId;
+
     public Equipo() {
         // Constructor vacío requerido por JPA.
     }
 
-    public Equipo(String codigoInterno, String tipo, String marca) {
+    public Equipo(String codigoInterno, String tipo, String marca, String ubicacion) {
         this.codigoInterno = codigoInterno;
         this.tipo = tipo;
         this.marca = marca;
+        this.ubicacion = ubicacion;
     }
 
     public Long getId() { return id; }
@@ -51,4 +60,8 @@ public class Equipo {
     public void setMarca(String marca) { this.marca = marca; }
     public EstadoEquipo getEstado() { return estado; }
     public void setEstado(EstadoEquipo estado) { this.estado = estado; }
+    public String getUbicacion() { return ubicacion; }
+    public void setUbicacion(String ubicacion) { this.ubicacion = ubicacion; }
+    public Integer getRemotoId() { return remotoId; }
+    public void setRemotoId(Integer remotoId) { this.remotoId = remotoId; }
 }

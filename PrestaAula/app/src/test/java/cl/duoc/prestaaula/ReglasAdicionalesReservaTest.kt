@@ -23,7 +23,7 @@ class ReglasAdicionalesReservaTest {
 
     @Test
     fun reservaConFinIgualOAnteriorAlInicioEsRechazada() = runTest {
-        val repo = PrestamoRepository(mockk())
+        val repo = PrestamoRepository(mockk(), mockk(), mockk())
         val inicio = LocalDate.now().plusDays(2).atTime(8, 0)
 
         for (fin in listOf(inicio, inicio.minusMinutes(1))) {
