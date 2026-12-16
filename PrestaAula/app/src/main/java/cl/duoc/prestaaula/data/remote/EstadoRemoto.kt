@@ -27,11 +27,11 @@ suspend fun <T> resolverConsulta(operacion: suspend () -> T): EstadoRemoto<T> = 
     val mensaje = when (e.code()) {
         400 -> "Revisa el filtro ingresado."
         404 -> "El registro que buscas no está en el catálogo."
-        else -> "El servicio devolvió HTTP ${e.code()}. Intenta volver a cargar."
+        else -> mensajeHttp(e, "de equipos")
     }
     EstadoRemoto.Error(mensaje)
 } catch (e: JsonDataException) {
     EstadoRemoto.Error("La respuesta no tiene el formato que espera la app.")
 } catch (e: IOException) {
-    EstadoRemoto.Error("No se pudo conectar. Revisa la conexión e intenta de nuevo.")
+    EstadoRemoto.Error("No se pudo conectar con el servidor del colegio. Revisa la conexión e intenta de nuevo.")
 }

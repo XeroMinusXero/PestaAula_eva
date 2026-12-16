@@ -2,8 +2,8 @@ package cl.duoc.prestaaula.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import cl.duoc.prestaaula.repository.UsuarioRepository
 import cl.duoc.prestaaula.model.Usuario
+import cl.duoc.prestaaula.repository.UsuarioRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,7 +15,11 @@ data class AuthUi(
     val clave: String = "",
     val cargando: Boolean = false,
     val error: String? = null,
-    val usuario: Usuario? = null
+    val usuario: Usuario? = null,
+    /** true mientras se lee la sesión guardada en Room (al abrir la app). */
+    val restaurando: Boolean = true,
+    /** Pantalla en la que estaba el usuario la última vez; se abre una sola vez. */
+    val rutaPendiente: String? = null
 )
 
 class AuthViewModel(private val repo: UsuarioRepository) : ViewModel() {
@@ -24,6 +28,24 @@ class AuthViewModel(private val repo: UsuarioRepository) : ViewModel() {
     val ui: StateFlow<AuthUi> = _ui.asStateFlow()
 
     private val regexCorreo = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+
+    init {
+        restaurarSesion()
+    }
+
+    /** Como Facebook: si había una sesión abierta, la app vuelve a ella sin pedir login. */
+    private fun restaurarSesion() {
+        viewModelScope.launch {
+            val guardada = runCatching { repo.sesionGuardada() }.getOrNull()
+            _ui.update {
+                it.copy(
+                    usuario = guardada?.usuario,
+                    rutaPendiente = guardada?.ultimaRuta,
+                    restaurando = false
+                )
+            }
+        }
+    }
 
     fun onCorreo(valor: String) = _ui.update { it.copy(correo = valor, error = null) }
 
@@ -46,7 +68,7 @@ class AuthViewModel(private val repo: UsuarioRepository) : ViewModel() {
                 if (u == null) {
                     _ui.update { it.copy(cargando = false, error = "Correo o clave incorrectos") }
                 } else {
-                    _ui.update { it.copy(cargando = false, usuario = u) }
+                    _ui.update { it.copy(cargando = false, usuario = u, clave = "", rutaPendiente = null) }
                 }
             } catch (e: Exception) {
                 _ui.update { it.copy(cargando = false, error = e.mensajeAmigable()) }
@@ -54,7 +76,16 @@ class AuthViewModel(private val repo: UsuarioRepository) : ViewModel() {
         }
     }
 
+    /** Recuerda la pantalla actual para reabrirla si Android cierra la app. */
+    fun recordarPantalla(ruta: String) {
+        if (_ui.value.usuario == null) return
+        viewModelScope.launch { runCatching { repo.guardarRuta(ruta) } }
+    }
+
+    fun rutaPendienteAbierta() = _ui.update { it.copy(rutaPendiente = null) }
+
     fun cerrarSesion() {
-        _ui.value = AuthUi()
+        _ui.value = AuthUi(restaurando = false)
+        viewModelScope.launch { runCatching { repo.cerrarSesion() } }
     }
 }

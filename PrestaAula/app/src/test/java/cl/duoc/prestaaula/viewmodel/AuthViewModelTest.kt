@@ -2,9 +2,13 @@ package cl.duoc.prestaaula.viewmodel
 
 import cl.duoc.prestaaula.model.Rol
 import cl.duoc.prestaaula.model.Usuario
+import cl.duoc.prestaaula.repository.SesionGuardada
+import cl.duoc.prestaaula.repository.SinConexionException
 import cl.duoc.prestaaula.repository.UsuarioRepository
+import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.just
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,7 +29,8 @@ import org.junit.jupiter.api.Test
 
 /**
  * Casos de AuthViewModel que complementan FormulariosViewModelTest:
- * estado "cargando" mientras responde la base, credenciales incorrectas y cierre de sesión.
+ * estado "cargando" mientras responde ms-usuarios, credenciales incorrectas, cierre de sesión
+ * y restauración de la sesión guardada en Room (la app reabre donde quedó).
  *
  * - MockK simula UsuarioRepository (así no se necesita Room ni Android).
  * - kotlinx-coroutines-test reemplaza Dispatchers.Main, que usa viewModelScope,
@@ -41,6 +46,9 @@ class AuthViewModelTest {
 
     @BeforeEach fun setUp() {
         Dispatchers.setMain(StandardTestDispatcher())
+        coEvery { repo.sesionGuardada() } returns null
+        coEvery { repo.cerrarSesion() } just Runs
+        coEvery { repo.guardarRuta(any()) } just Runs
         vm = AuthViewModel(repo)
     }
 
@@ -92,6 +100,54 @@ class AuthViewModelTest {
         advanceUntilIdle()
 
         vm.cerrarSesion()
-        assertEquals(AuthUi(), vm.ui.value)
+        advanceUntilIdle()
+        assertEquals(AuthUi(restaurando = false), vm.ui.value)
+        coVerify { repo.cerrarSesion() } // también se borra la sesión guardada en Room
+    }
+
+    @Test fun alAbrirLaAppSeRestauraLaSesionGuardada() = runTest {
+        coEvery { repo.sesionGuardada() } returns SesionGuardada(carlos, "mis_reservas")
+        val restaurado = AuthViewModel(repo)
+        assertTrue(restaurado.ui.value.restaurando)
+
+        advanceUntilIdle()
+
+        assertFalse(restaurado.ui.value.restaurando)
+        assertEquals(carlos, restaurado.ui.value.usuario)
+        assertEquals("mis_reservas", restaurado.ui.value.rutaPendiente)
+    }
+
+    @Test fun sinSesionGuardadaQuedaEnElLogin() = runTest {
+        advanceUntilIdle()
+
+        assertFalse(vm.ui.value.restaurando)
+        assertNull(vm.ui.value.usuario)
+    }
+
+    @Test fun recordarPantallaSoloConSesionAbierta() = runTest {
+        advanceUntilIdle()
+        vm.recordarPantalla("inventario")
+        advanceUntilIdle()
+        coVerify(exactly = 0) { repo.guardarRuta(any()) }
+
+        coEvery { repo.login(any(), any()) } returns carlos
+        vm.onCorreo("carlos@colegiomp.cl")
+        vm.onClave("1234")
+        vm.iniciarSesion()
+        advanceUntilIdle()
+        vm.recordarPantalla("mis_reservas")
+        advanceUntilIdle()
+
+        coVerify { repo.guardarRuta("mis_reservas") }
+    }
+
+    @Test fun sinConexionElLoginMuestraElAviso() = runTest {
+        coEvery { repo.login(any(), any()) } throws SinConexionException("iniciar sesión")
+        vm.onCorreo("carlos@colegiomp.cl")
+        vm.onClave("1234")
+        vm.iniciarSesion()
+        advanceUntilIdle()
+
+        assertTrue(vm.ui.value.error!!.startsWith("Sin conexión con el servidor del colegio"))
     }
 }

@@ -79,7 +79,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation("androidx.navigation:navigation-compose:2.8.5")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
-    // Retrofit + Moshi (vistos en clases): microservicios propios, API de feriados y API del profesor
+    // Retrofit + Moshi (vistos en clases): 3 microservicios propios y API de feriados (la del profesor la consume ms-equipos)
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("com.squareup.retrofit2:converter-moshi:2.11.0")
     implementation("com.squareup.moshi:moshi-kotlin:1.15.2")

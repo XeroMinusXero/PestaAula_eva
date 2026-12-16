@@ -34,7 +34,10 @@ enum class Disponibilidad(val etiqueta: String) {
     EN_MANTENCION("En mantención")
 }
 
-val TIPOS_EQUIPO = listOf("Notebook", "Tablet", "Proyector", "Cable HDMI", "Otro")
+/** Tipos de equipo del CRA. El primero es el valor por defecto del formulario. */
+val TIPOS_EQUIPO = listOf(
+    "Notebook", "Tablet", "Proyector", "Impresora", "Cable HDMI", "Parlante", "Cámara", "Otro"
+)
 
 data class Usuario(
     val id: Long,
@@ -48,7 +51,11 @@ data class Equipo(
     val codigoInterno: String,
     val tipo: String,
     val marca: String,
-    val estado: EstadoEquipo = EstadoEquipo.DISPONIBLE
+    val estado: EstadoEquipo = EstadoEquipo.DISPONIBLE,
+    /** Sala o lugar donde se guarda (opcional). */
+    val ubicacion: String? = null,
+    /** Id del equipo en el catálogo del profesor, si se incorporó desde ahí. */
+    val remotoId: Int? = null
 )
 
 data class Prestamo(
@@ -63,7 +70,8 @@ data class Prestamo(
     val estado: EstadoPrestamo = EstadoPrestamo.RESERVADO,
     val estadoDevolucion: EstadoDevolucion? = null,
     val observaciones: String = "",
-    val fotoPath: String? = null,
+    /** true si la devolución tiene foto guardada en el servidor. */
+    val tieneFoto: Boolean = false,
     val confirmacionRetiroDocente: LocalDateTime? = null,
     val confirmacionDevolucionDocente: LocalDateTime? = null
 )
@@ -71,7 +79,9 @@ data class Prestamo(
 data class PrestamoDetalle(
     val prestamo: Prestamo,
     val equipoDescripcion: String,
-    val docenteNombre: String
+    val docenteNombre: String,
+    /** Tipo del equipo (para mostrar su ícono). Vacío si no se conoce. */
+    val equipoTipo: String = ""
 )
 
 data class EquipoDisponibilidad(

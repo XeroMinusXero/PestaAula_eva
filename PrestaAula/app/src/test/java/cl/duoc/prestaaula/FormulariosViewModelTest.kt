@@ -23,13 +23,16 @@ import org.junit.jupiter.api.Test
 class FormulariosViewModelTest {
     private val usuarios = mockk<UsuarioRepository>()
     private val equipos = mockk<EquipoRepository>()
-    private val auth = AuthViewModel(usuarios)
+    // Se crea después de Dispatchers.setMain: al nacer, AuthViewModel lee la sesión guardada.
+    private lateinit var auth: AuthViewModel
     private val formulario = EquipoFormViewModel(equipos)
     private val correo = "docente@example.com"
 
     @BeforeEach
     fun prepararCorrutinas() {
         Dispatchers.setMain(StandardTestDispatcher())
+        coEvery { usuarios.sesionGuardada() } returns null
+        auth = AuthViewModel(usuarios)
     }
 
     @AfterEach
